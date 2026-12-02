@@ -87,8 +87,10 @@ jobs:
         if: steps.gate.outputs.reviewed != 'true'
         # Pinned because @v1 floats and the bundled CLI - including its default model - floats with it.
         # The CLI version is pinned here; the model is pinned explicitly via --model on the claude_args below.
+        # v1.0.250 bundles Claude Code 2.1.300, the first stream of releases that knows Opus 5.5 and its
+        # per-model effort levels (support landed in 2.1.280; the previous pin shipped 2.1.220).
         # Bumping the action version should be a deliberate commit.
-        uses: anthropics/claude-code-action@v1.0.183
+        uses: anthropics/claude-code-action@v1.0.250
         with:
           # Workload identity federation: the action exchanges this run's GitHub OIDC
           # token (hence id-token: write above) for a short-lived Claude token, so no
@@ -178,8 +180,11 @@ jobs:
             sharing its line is read as no verdict at all.
 
           # --model pins the reviewer model explicitly; the action pin above only fixes the CLI.
+          # --effort medium: a review reads a diff and reports, it does not implement, and Opus 5.5
+          # at medium is its own default depth - set explicitly so a CLI default change cannot move it.
           # Note: claude_args is a block scalar - inline '#' comments are passed to the CLI verbatim
           # and swallow everything after them on the same string. Keep comments outside this block.
           claude_args: |
-            --model claude-opus-5
+            --model claude-opus-5-5
+            --effort medium
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
