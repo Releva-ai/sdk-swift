@@ -62,8 +62,7 @@ Native iOS SDK for integrating Releva's AI-powered e-commerce personalization pl
   floor, so which Firebase major you resolve does not move this)
 - Xcode: whatever the Firebase version you resolve requires. SPM picks the
   newest `firebase-ios-sdk` your own constraints allow, and Firebase raises its
-  toolchain floor over time — including within a major series, and Firebase
-  13.0 moved it to Xcode 26.2 — so check
+  toolchain floor over time — including within a major series — so check
   [Firebase's iOS release notes](https://firebase.google.com/support/release-notes/ios)
   for the version you land on. This package accepts `>= 11.15.0, < 14.0.0`, so
   capping yourself to `"11.15.0"..<"12.0.0"` is a supported way to stay on an
