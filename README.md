@@ -58,13 +58,14 @@ Native iOS SDK for integrating Releva's AI-powered e-commerce personalization pl
 
 ## Requirements
 
-- iOS 15.0+ (`firebase-ios-sdk` 12.x declares the same iOS 15 floor, so which
-  Firebase major you resolve does not move this)
+- iOS 15.0+ (`firebase-ios-sdk` 12.x and 13.x both declare the same iOS 15
+  floor, so which Firebase major you resolve does not move this)
 - Xcode: whatever the Firebase version you resolve requires. SPM picks the
   newest `firebase-ios-sdk` your own constraints allow, and Firebase raises its
-  toolchain floor over time — including within the 12.x series — so check
+  toolchain floor over time — including within a major series, and Firebase
+  13.0 moved it to Xcode 26.2 — so check
   [Firebase's iOS release notes](https://firebase.google.com/support/release-notes/ios)
-  for the version you land on. This package accepts `>= 11.15.0, < 13.0.0`, so
+  for the version you land on. This package accepts `>= 11.15.0, < 14.0.0`, so
   capping yourself to `"11.15.0"..<"12.0.0"` is a supported way to stay on an
   older toolchain: Xcode 16.2 is enough for `firebase-ios-sdk` 11.15.
 - Swift 5.7 language mode or later (the package declares `swift-tools-version: 5.7`)
@@ -78,7 +79,7 @@ exposes two library products:
 - `RelevaNotificationExtension` — add to your Notification Service Extension
   target, if you want rich push notifications.
 
-`firebase-ios-sdk` (`>= 11.15.0, < 13.0.0`, i.e. Firebase 11 or 12) is resolved
+`firebase-ios-sdk` (`>= 11.15.0, < 14.0.0`, i.e. Firebase 11, 12 or 13) is resolved
 automatically as a dependency, but SPM only attaches package *products* to
 targets that ask for them. The push notification setup below calls
 `Messaging.messaging()` directly from your own `AppDelegate`, so your app target
@@ -96,10 +97,10 @@ dependencies: [
     // your own code: SPM only lets a target use products from packages this
     // manifest declares directly, so a transitive resolve is not enough.
     //
-    // Firebase 11 and 12 both work. `from: "11.15.0"` would also resolve, but
-    // it means `< 12.0.0`, so it pins you to Firebase 11 — which is a
+    // Firebase 11, 12 and 13 all work. `from: "11.15.0"` would also resolve,
+    // but it means `< 12.0.0`, so it pins you to Firebase 11 — which is a
     // reasonable choice on an older Xcode; see Requirements above.
-    .package(url: "https://github.com/firebase/firebase-ios-sdk.git", "11.15.0"..<"13.0.0")
+    .package(url: "https://github.com/firebase/firebase-ios-sdk.git", "11.15.0"..<"14.0.0")
 ]
 ```
 
@@ -124,9 +125,10 @@ and depend on the products from your target:
 4. Add the `RelevaSDK` product to your app target
 5. Add `https://github.com/firebase/firebase-ios-sdk.git` as a second package
    dependency (Dependency Rule: "Up to Next Major Version", starting from
-   `11.15.0` for Firebase 11 or from any `12.x` for Firebase 12 — this package
-   accepts either) and add its `FirebaseMessaging` and `FirebaseCore` products
-   to your app target — the push-notification setup below calls
+   `11.15.0` for Firebase 11, from any `12.x` for Firebase 12 or from any `13.x`
+   for Firebase 13 — this package accepts any of the three) and add its
+   `FirebaseMessaging` and `FirebaseCore` products to your app target — the
+   push-notification setup below calls
    `Messaging.messaging()` from your own code, and the "Choose Package Products"
    sheet for `sdk-swift` only offers this package's own products (`RelevaSDK`,
    `RelevaNotificationExtension`).
