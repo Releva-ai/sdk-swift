@@ -29,21 +29,23 @@ final class BannerQAFixtureTests: XCTestCase {
     // MARK: - Fixtures
 
     /// fixtures.mjs `design`: one 18 px paragraph, padded 10, on `bg` (none when `nil`).
-    private static func design(_ label: String, bg: String? = "#1d4ed8", fg: String = "#ffffff") -> [String: JSONValue] {
+    /// - Parameter align: `textAlign`, which pins the copy's box to that edge of the design's own
+    ///   width whether or not the text fills it — the only way to read an edge the harness cannot
+    ///   measure directly.
+    private static func design(_ label: String, bg: String? = "#1d4ed8", fg: String = "#ffffff", align: String? = nil) -> [String: JSONValue] {
         let background: JSONValue = bg.map { .string($0) } ?? .null
+        var textValues: [String: JSONValue] = [
+            "text": .string("<p style=\"color:\(fg);font-size:18px\">\(label)</p>"),
+            "color": .string(fg),
+            "containerPadding": "10px"
+        ]
+        if let align = align { textValues["textAlign"] = .string(align) }
         return [
             "body": [
                 "rows": [[
                     "cells": [1],
                     "columns": [[
-                        "contents": [[
-                            "type": "text",
-                            "values": [
-                                "text": .string("<p style=\"color:\(fg);font-size:18px\">\(label)</p>"),
-                                "color": .string(fg),
-                                "containerPadding": "10px"
-                            ]
-                        ]]
+                        "contents": [["type": "text", "values": .object(textValues)]]
                     ]],
                     "values": ["backgroundColor": background]
                 ]],
@@ -112,6 +114,10 @@ final class BannerQAFixtureTests: XCTestCase {
         let copy: CGRect?
         let safeArea: UIEdgeInsets
         let image: UIImage
+        /// What section R acts on and reads back: the live window, and what the banner reported.
+        let window: UIWindow
+        let viewModel: BannerDisplayViewModel
+        let tracker: BannerTrackerSpy
 
         var card: CGRect? { reported.max { $0.width * $0.height < $1.width * $1.height } }
 
@@ -182,7 +188,9 @@ final class BannerQAFixtureTests: XCTestCase {
         copy: String? = nil,
         check: (Measured) throws -> Void
     ) throws {
+        let tracker = BannerTrackerSpy()
         let viewModel = BannerDisplayViewModel()
+        viewModel.start(tracker: tracker, targetSelector: "", overlayOnly: true, onLinkTap: nil)
         for banner in banners {
             switch banner.displayType {
             case "popup": viewModel.popupBanner = banner
@@ -209,6 +217,7 @@ final class BannerQAFixtureTests: XCTestCase {
         window.layoutIfNeeded()
         defer {
             host.detach(viewModel)
+            viewModel.stop()
             window.isHidden = true
         }
 
@@ -231,7 +240,10 @@ final class BannerQAFixtureTests: XCTestCase {
             placement: frame("releva-banner-placement"),
             copy: copyFrame,
             safeArea: host.safeAreaInsets,
-            image: image
+            image: image,
+            window: window,
+            viewModel: viewModel,
+            tracker: tracker
         )
 
         if let dir = ProcessInfo.processInfo.environment["RLV_SNAPSHOT_DIR"] {
@@ -480,7 +492,12 @@ final class BannerQAFixtureTests: XCTestCase {
             assertFrame(card, CGRect(x: Self.windowSize.width * 0.2, y: 0, width: Self.windowSize.width * 0.8, height: Self.windowSize.height), "card")
             XCTAssertTrue(row.color(at: CGPoint(x: card.midX, y: card.midY)).isClose(to: Self.magenta))
             let copy = try XCTUnwrap(row.copy)
-            XCTAssertGreaterThanOrEqual(copy.minY, row.safeArea.top + 48, "the content is inset below the status bar and the close band")
+            XCTAssertGreaterThanOrEqual(copy.minY, row.safeArea.top - 0.5, "the content is inset below the status bar")
+            XCTAssertLessThan(
+                copy.minY,
+                row.safeArea.top + BannerChrome.closeControlHitBox,
+                "and by nothing else: no band is reserved below it for the close control"
+            )
         }
     }
 
@@ -497,7 +514,7 @@ final class BannerQAFixtureTests: XCTestCase {
     // MARK: - Close control (section R: CLS-01..10)
 
     /// CLS-01..08: on a popup the visible button sits 8 in from the card's top-right corner, so the
-    /// 44 pt tap target is `8 - ring` in; the design starts below the band.
+    /// 44 pt tap target is `8 - ring` in; the design starts at the card's top edge and runs under it.
     @MainActor
     func testCLS01To08PopupCloseControl() throws {
         struct Row {
@@ -538,9 +555,10 @@ final class BannerQAFixtureTests: XCTestCase {
                 let card = try XCTUnwrap(row.card, name)
                 let style = BannerCloseButtonStyle(cssStyles: Self.cssStyles(keys))
                 let ring = (style.hitSide - style.side) / 2
-                assertFrame(row.close, CGRect(x: card.maxX - (8 - ring) - style.hitSide, y: card.minY + 8 - ring, width: style.hitSide, height: style.hitSide), "\(name) close")
+                let close = CGRect(x: card.maxX - (8 - ring) - style.hitSide, y: card.minY + 8 - ring, width: style.hitSide, height: style.hitSide)
+                assertFrame(row.close, close, "\(name) close")
                 let copy = try XCTUnwrap(row.copy, "\(name) copy")
-                XCTAssertGreaterThanOrEqual(copy.minY, card.minY + 8 + style.side + 8 - 0.5, "\(name): the copy starts below the band")
+                XCTAssertLessThan(copy.minY, close.maxY, "\(name): the copy runs under the control instead of below a band")
             }
         }
     }
@@ -555,13 +573,85 @@ final class BannerQAFixtureTests: XCTestCase {
         }
     }
 
-    /// CLS-10: on a right-hand flyout the control sits on the inner, left edge, below the status bar.
+    /// CLS-10: on a right-hand flyout the control sits on the inner, left edge, below the status
+    /// bar, and the copy's top edge is above its bottom — they overlap, which no band would allow.
     @MainActor
     func testCLS10FlyoutCloseControlOnTheInnerEdge() throws {
         let keys: [String: JSONValue] = ["closeButtonColor": "#0a0", "closeButtonBackgroundColor": "#fff", "closeButtonBorder": "3px solid #0a0"]
-        try draw("CLS-10", [Self.banner("cls10", "flyout", position: "right", keys: keys, design: Self.design("CLS-10 flyout"))]) { row in
+        try draw("CLS-10", [Self.banner("cls10", "flyout", position: "right", keys: keys, design: Self.design("CLS-10 flyout"))], copy: "CLS-10 flyout") { row in
             let card = try XCTUnwrap(row.card)
             assertFrame(row.close, CGRect(x: card.minX + 2, y: row.safeArea.top + 2, width: 44, height: 44), "close")
+            let close = try XCTUnwrap(row.close, "close")
+            let copy = try XCTUnwrap(row.copy)
+            XCTAssertLessThan(copy.minY, close.maxY, "the copy's top edge is above the control's bottom")
+        }
+    }
+
+    /// CLS-11: a popup with a long headline and no close keys. The control is drawn over the copy,
+    /// so the copy's top edge is above the control's bottom, and the content starts at the card's
+    /// top edge rather than below a reserved band.
+    @MainActor
+    func testCLS11PopupCloseControlSitsOverTheHeadline() throws {
+        let label = "CLS-11 overlay: the close control sits over this headline"
+        try draw("CLS-11", [Self.banner("cls11", "popup", design: Self.design(label))], copy: label) { row in
+            let card = try XCTUnwrap(row.card)
+            let close = try XCTUnwrap(row.close, "close")
+            let copy = try XCTUnwrap(row.copy)
+            XCTAssertLessThan(copy.minY, close.maxY, "the copy's top edge is above the control's bottom")
+            XCTAssertLessThan(
+                copy.minY - card.minY,
+                BannerChrome.closeControlInset + BannerCloseButtonStyle(cssStyles: Self.cssStyles([:])).side,
+                "the design starts at the card's top edge, inside its own padding only"
+            )
+        }
+    }
+
+    /// CLS-12: a top bar with a long headline and no close keys. Drawn twice, once pinned to each
+    /// side, so both edges of the design's own box are readable: the end padding is the start
+    /// padding, and the design's trailing edge now passes under the control.
+    @MainActor
+    func testCLS12BarCopyRunsUnderTheCloseControl() throws {
+        let label = "CLS-12 overlay: this long bar headline runs under the close control"
+        var startPadding: CGFloat?
+        try draw("CLS-12-leading", [Self.banner("cls12a", "bar", position: "top", design: Self.design(label))], copy: label) { row in
+            let card = try XCTUnwrap(row.card)
+            startPadding = try XCTUnwrap(row.copy).minX - card.minX
+        }
+        try draw("CLS-12", [Self.banner("cls12", "bar", position: "top", design: Self.design(label, align: "right"))], copy: label) { row in
+            let card = try XCTUnwrap(row.card)
+            let close = try XCTUnwrap(row.close, "close")
+            let copy = try XCTUnwrap(row.copy)
+            let start = try XCTUnwrap(startPadding)
+            XCTAssertEqual(card.maxX - copy.maxX, start, accuracy: 0.6, "the end padding is the start padding")
+            XCTAssertGreaterThan(copy.maxX, close.minX, "the copy's trailing edge passes the control's leading edge")
+        }
+    }
+
+    // MARK: - Close control taps (section R)
+
+    /// One tap on the control dismisses the banner, and the content it is drawn over takes
+    /// nothing: the only action reported is the close.
+    @MainActor
+    func testATapOnTheControlClosesTheBannerWithoutClickingTheContent() throws {
+        let cases: [(token: String, displayType: String, position: String?)] = [
+            ("tap-popup", "popup", nil),
+            ("tap-flyout", "flyout", "right"),
+            ("tap-bar", "bar", "top")
+        ]
+        for spec in cases {
+            let fixture = Self.design("\(spec.token) close over the copy")
+            try draw(spec.token, [Self.banner(spec.token, spec.displayType, position: spec.position, design: fixture)]) { row in
+                let control = try XCTUnwrap(
+                    AccessibilityTree.object(BannerAccessibilityID.close, in: row.window),
+                    "\(spec.token): the close control is in the tree"
+                )
+                XCTAssertTrue(control.accessibilityActivate(), "\(spec.token): the control takes the tap")
+                drainMainQueue()
+                XCTAssertNil(row.viewModel.popupBanner, "\(spec.token): no popup is left up")
+                XCTAssertNil(row.viewModel.flyoutBanner, "\(spec.token): no flyout is left up")
+                XCTAssertTrue(row.viewModel.barBanners.isEmpty, "\(spec.token): no bar is left up")
+                XCTAssertEqual(row.tracker.actions, ["\(spec.token):bannerClose"], "\(spec.token): a close and no click")
+            }
         }
     }
 }

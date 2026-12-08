@@ -236,14 +236,15 @@ final class BannerOverlaySnapshotTests: XCTestCase {
         ]
     }
 
-    /// Observes the band reaching the layout: two cards whose designs differ only by a repeated,
-    /// identical row are `rowHeight + band` and `2 * rowHeight + band` tall, so their difference
-    /// gives the row and the row gives the band.
+    /// Observes that nothing is reserved above the content: two cards whose designs differ only by
+    /// a repeated, identical row are `rowHeight + extra` and `2 * rowHeight + extra` tall, so their
+    /// difference gives the row and the row gives whatever the card adds above it — which the close
+    /// control, drawn over the content, no longer does.
     @MainActor
-    func testTheBandIsReflectedInThePopupsReportedHeight() throws {
+    func testAPopupIsExactlyAsTallAsItsContent() throws {
         var heights: [Int: CGFloat] = [:]
         for rowCount in [1, 2] {
-            try snapshot(named: "popup_band_\(rowCount)_row") { vm in
+            try snapshot(named: "popup_height_\(rowCount)_row") { vm in
                 vm.popupBanner = BannerResponse(token: "popup", displayType: "popup", design: repeatedRowDesign(rows: rowCount))
             } check: { host, _ in
                 guard let card = host.interactiveFrames.first, host.interactiveFrames.count == 1 else {
@@ -256,12 +257,11 @@ final class BannerOverlaySnapshotTests: XCTestCase {
         let twoRows = try XCTUnwrap(heights[2], "no frame recorded for the two-row popup")
         let rowHeight = twoRows - oneRow
         XCTAssertGreaterThan(rowHeight, 1, "the second row must add measurable height, or this derivation proves nothing")
-        let derivedBand = oneRow - rowHeight
         XCTAssertEqual(
-            derivedBand,
-            BannerChrome.closeBand(BannerCloseButtonStyle(cssStyles: [:])),
+            oneRow - rowHeight,
+            0,
             accuracy: 1,
-            "the band BannerChrome.popup reserves via its padding and height budget should show up in the reported frame"
+            "the card is its design's height: no band is reserved above the content for the close control"
         )
     }
 

@@ -20,8 +20,8 @@ struct BarCardLayout: Equatable {
     /// The system UI the card's laid-out frame overlaps, which it pads by.
     let insets: EdgeInsets
     let translation: CGSize
-    /// How far the close control and its gutter move in when a card that reaches the container's
-    /// right edge is translated past it, so the control stays on screen.
+    /// How far the close control moves in when a card that reaches the container's right edge is
+    /// translated past it, so the control stays on screen.
     let closeInset: CGFloat
     /// A centred layer spans the height of the box it is positioned in and centres its card in it.
     let spansHeight: Bool

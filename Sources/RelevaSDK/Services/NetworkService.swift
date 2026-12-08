@@ -521,5 +521,5 @@ public class NetworkService {
 // MARK: - SDK Version
 
 struct SDKVersion {
-    static let current = "5.3.1"
+    static let current = "5.4.0"
 }
