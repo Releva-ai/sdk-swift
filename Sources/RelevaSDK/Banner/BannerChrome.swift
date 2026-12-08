@@ -86,12 +86,9 @@ enum BannerChrome {
                     .padding(closeControlInset - ring)
                 }
                 .frame(width: cardWidth)
-                // A plain view background, not `background(_:ignoresSafeAreaEdges:)`: that
-                // overload bleeds a `ShapeStyle` background past the card's own frame wherever
-                // the card touches a safe-area edge, which widened the accessibility frame into
-                // the status bar once the band no longer padded a short, content-sized card away
-                // from it. A `View` background has no such safe-area snapping.
-                .background { RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous).fill(cardBackground) }
+                // A colour background reaches into the safe area wherever the card touches its
+                // edge; that is clipped away below but still widens the accessibility frame.
+                .background(cardBackground, ignoresSafeAreaEdges: [])
                 .clipShape(RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous))
                 .shadow(color: Color.black.opacity(0.25), radius: 24, y: 8)
                 // Reports the card's own on-screen frame, so a snapshot test can observe its
