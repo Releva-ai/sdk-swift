@@ -32,7 +32,7 @@ final class BannerQAFixtureTests: XCTestCase {
     /// - Parameter align: `textAlign`, which pins the copy's box to that edge of the design's own
     ///   width whether or not the text fills it — the only way to read an edge the harness cannot
     ///   measure directly.
-    private static func design(_ label: String, bg: String? = "#1d4ed8", fg: String = "#ffffff", align: String? = nil) -> [String: JSONValue] {
+    private static func design(_ label: String, bg: String? = "#1d4ed8", fg: String = "#ffffff", align: String? = nil, linked: Bool = false) -> [String: JSONValue] {
         let background: JSONValue = bg.map { .string($0) } ?? .null
         var textValues: [String: JSONValue] = [
             "text": .string("<p style=\"color:\(fg);font-size:18px\">\(label)</p>"),
@@ -40,12 +40,24 @@ final class BannerQAFixtureTests: XCTestCase {
             "containerPadding": "10px"
         ]
         if let align = align { textValues["textAlign"] = .string(align) }
+        var contents: [JSONValue] = [["type": "text", "values": .object(textValues)]]
+        if linked {
+            contents.append([
+                "type": "button",
+                "values": [
+                    "text": "Linked content",
+                    "href": ["values": ["href": "https://example.com/linked"]],
+                    "size": ["autoWidth": false],
+                    "containerPadding": "10px"
+                ]
+            ])
+        }
         return [
             "body": [
                 "rows": [[
                     "cells": [1],
                     "columns": [[
-                        "contents": [["type": "text", "values": .object(textValues)]]
+                        "contents": .array(contents)
                     ]],
                     "values": ["backgroundColor": background]
                 ]],
@@ -338,7 +350,7 @@ final class BannerQAFixtureTests: XCTestCase {
     }
 
     /// CHR-05: the card is translated 40 pt down and 5% of the window right; the layer stays a
-    /// default top bar, and the control is pulled back on screen with the gutter.
+    /// default top bar, and the control is pulled back on screen.
     @MainActor
     func testCHR05OffsetsTranslateTheCardNotTheLayer() throws {
         let keys: [String: JSONValue] = ["cardOffsetVertical": "40px", "cardOffsetHorizontal": "5%", "cardBackgroundColor": "#ff00ff"]
@@ -622,24 +634,32 @@ final class BannerQAFixtureTests: XCTestCase {
             let close = try XCTUnwrap(row.close, "close")
             let copy = try XCTUnwrap(row.copy)
             let start = try XCTUnwrap(startPadding)
+            XCTAssertEqual(start, BannerChrome.barContentHorizontal + 10, accuracy: 0.6, "the start padding is the bar's inset plus the design's own")
             XCTAssertEqual(card.maxX - copy.maxX, start, accuracy: 0.6, "the end padding is the start padding")
             XCTAssertGreaterThan(copy.maxX, close.minX, "the copy's trailing edge passes the control's leading edge")
         }
     }
 
-    // MARK: - Close control taps (section R)
+    // MARK: - Close control activation (section R)
 
-    /// One tap on the control dismisses the banner, and the content it is drawn over takes
-    /// nothing: the only action reported is the close.
+    /// Activating the control dismisses the banner and reports only the close. The design carries
+    /// a full-width linked button so a stray `bannerClick` has a route to be reported. The
+    /// accessibility action bypasses hit-testing, so "the control wins a real touch over the
+    /// content" is left to device QA (CLS-11, CLS-12).
     @MainActor
-    func testATapOnTheControlClosesTheBannerWithoutClickingTheContent() throws {
-        let cases: [(token: String, displayType: String, position: String?)] = [
-            ("tap-popup", "popup", nil),
-            ("tap-flyout", "flyout", "right"),
-            ("tap-bar", "bar", "top")
+    func testActivatingTheControlClosesTheBannerAndReportsOnlyTheClose() throws {
+        struct Spec {
+            let token: String
+            let displayType: String
+            let position: String?
+        }
+        let cases = [
+            Spec(token: "tap-popup", displayType: "popup", position: nil),
+            Spec(token: "tap-flyout", displayType: "flyout", position: "right"),
+            Spec(token: "tap-bar", displayType: "bar", position: "top")
         ]
         for spec in cases {
-            let fixture = Self.design("\(spec.token) close over the copy")
+            let fixture = Self.design("\(spec.token) close over the copy", linked: true)
             try draw(spec.token, [Self.banner(spec.token, spec.displayType, position: spec.position, design: fixture)]) { row in
                 let control = try XCTUnwrap(
                     AccessibilityTree.object(BannerAccessibilityID.close, in: row.window),
