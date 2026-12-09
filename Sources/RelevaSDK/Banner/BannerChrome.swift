@@ -23,7 +23,8 @@ enum BannerChrome {
     /// screen is dimmed black at 50%, as sdk-react-native's Modal overlay is.
     /// Height follows the content and scrolls inside the card when taller than the safe area,
     /// unless `cardHeight` fixes it, in which case `contentVerticalAlign` places the design in
-    /// the card. The close button sits 8 in from the top-right corner, its 44 pt tap target
+    /// the card. Either way a card is never shorter than `closeMinimumCardHeight`, so the close
+    /// control's tap target always fits. The close button sits 8 in from the top-right corner, its 44 pt tap target
     /// centred on it.
     @ViewBuilder
     static func popup(
@@ -41,7 +42,6 @@ enum BannerChrome {
         let legacyCornerRadius = DesignRenderer.parseDimensionRaw(bodyValues["borderRadius"]) ?? 10
         let style = BannerCardStyle(banner, legacyDefault: legacyCornerRadius)
         let closeStyle = BannerCloseButtonStyle(banner)
-        let band = closeBand(closeStyle)
         let ring = closeRing(closeStyle)
         let cardBackground = style.backgroundColor
             ?? DesignRenderer.parseColor(bodyValues["popupBackgroundColor"])
@@ -64,30 +64,32 @@ enum BannerChrome {
                 // An authored height still stays inside the safe area, as the measured one does.
                 let cardHeight = style.cardHeight(availableHeight: geometry.size.height, maxHeight: maxHeight)
 
-                ZStack(alignment: .topTrailing) {
-                    // The band comes out of an authored card's height, not on top of it, so the
-                    // card keeps the size the author asked for and `contentVerticalAlign: bottom`
-                    // copy stays inside it. A content-sized card grows by the band.
-                    popupContent(
-                        banner,
-                        viewModel: viewModel,
-                        width: cardWidth,
-                        maxHeight: max((cardHeight ?? maxHeight) - band, 1),
-                        dismissForLink: { viewModel.dismissPopup(banner, track: false) },
-                        onLinkTap: onLinkTap
-                    )
-                    .padding(.top, band)
-                    .frame(
-                        height: cardHeight,
-                        alignment: Alignment(horizontal: .center, vertical: style.contentVerticalAlign.alignment)
-                    )
-
+                // No space is reserved for the close control: it floats over the content, as
+                // it does on web and in Airship, so a full-bleed design reaches the card's
+                // top edge instead of showing a strip of card colour above it.
+                popupContent(
+                    banner,
+                    viewModel: viewModel,
+                    width: cardWidth,
+                    maxHeight: cardHeight ?? maxHeight,
+                    dismissForLink: { viewModel.dismissPopup(banner, track: false) },
+                    onLinkTap: onLinkTap
+                )
+                .frame(
+                    height: cardHeight,
+                    alignment: Alignment(horizontal: .center, vertical: style.contentVerticalAlign.alignment)
+                )
+                .frame(width: cardWidth)
+                // A constant floor, and the control as an overlay rather than a layer stacked
+                // beside the content, so the whole tap target stays inside a card shorter than
+                // it without `closeFontSize` resizing that card or moving its content.
+                .frame(minHeight: closeMinimumCardHeight, alignment: .top)
+                .overlay(alignment: .topTrailing) {
                     closeButton(for: banner) {
                         viewModel.dismissPopup(banner)
                     }
                     .padding(closeControlInset - ring)
                 }
-                .frame(width: cardWidth)
                 // A colour background reaches into the safe area wherever the card touches its
                 // edge; that is clipped away below but still widens the accessibility frame.
                 .background(cardBackground, ignoresSafeAreaEdges: [])
@@ -211,14 +213,13 @@ enum BannerChrome {
             ?? Color.white
         let topColor = rowColor(rows.first) ?? fallback
         let bottomColor = rowColor(rows.last) ?? fallback
-        let band = closeBand(closeStyle)
         let ring = closeRing(closeStyle)
 
         GeometryReader { geometry in
             let layout = FlyoutCardLayout(style: style, displayPosition: banner.displayPosition, window: geometry.size, safeArea: safeArea)
             let insets = layout.insets
             let card = layout.frame
-            // Below the top inset: the close band, then the content aligned in the rest.
+            // The card below its top inset, which the status bar asks for and the control does not.
             let region = max(card.height - insets.top, 1)
             let closeSideInset = layout.closeOnLeading ? insets.leading : insets.trailing
 
@@ -236,20 +237,20 @@ enum BannerChrome {
 
                 ZStack(alignment: layout.closeOnLeading ? .topLeading : .topTrailing) {
                     VStack(spacing: 0) {
-                        // An image-backed card's image already spans the band.
-                        (hasBodyBgImage ? Color.clear : topColor).frame(height: insets.top + band)
+                        // An image-backed card's image already spans the inset.
+                        (hasBodyBgImage ? Color.clear : topColor).frame(height: insets.top)
                         popupContent(
                             banner,
                             viewModel: viewModel,
                             width: max(card.width - insets.leading - insets.trailing, 1),
-                            maxHeight: max(region - band - insets.bottom, 1),
+                            maxHeight: max(region - insets.bottom, 1),
                             bottomInset: insets.bottom,
                             topBleedColor: topColor,
                             dismissForLink: { viewModel.dismissFlyout(banner, track: false) },
                             onLinkTap: onLinkTap
                         )
                         .frame(
-                            height: max(region - band, 1),
+                            height: region,
                             alignment: Alignment(horizontal: .center, vertical: style.contentVerticalAlign.alignment)
                         )
                     }
@@ -304,10 +305,10 @@ enum BannerChrome {
     /// A bar, laid out as sdk-react-native lays one out on iOS (see `BarCardLayout`): a layer across
     /// the container, pinned to an edge or centred in it, holding a card that the card keys size,
     /// round, paint, align and move. The card is unpainted unless `cardBackgroundColor` is
-    /// authored, so only the design's own colours paint it. It pads the design 16 on the leading
-    /// side and 12 above and below, keeps a gutter on the trailing side for the close control, and
-    /// pads by the system UI it overlaps. A tap on the card outside the design does nothing, as in
-    /// sdk-react-native; the layer around the card passes touches through to the app.
+    /// authored, so only the design's own colours paint it. It pads the design 16 on each side and
+    /// 12 above and below, and pads by the system UI it overlaps. A tap on the card outside the
+    /// design does nothing, as in sdk-react-native; the layer around the card passes touches
+    /// through to the app.
     /// - Parameter containerWidth: the width of the box the layer spans, which the design is laid
     ///   out against.
     @ViewBuilder
@@ -321,8 +322,7 @@ enum BannerChrome {
         let style = BannerCardStyle(banner)
         let closeStyle = BannerCloseButtonStyle(banner)
         let insets = layout.insets
-        let gutter = closeGutter(closeStyle) + layout.closeInset
-        let designWidth = max((layout.cardWidth ?? containerWidth) - insets.leading - insets.trailing - barContentLeading - gutter, 1)
+        let designWidth = max((layout.cardWidth ?? containerWidth) - insets.leading - insets.trailing - barContentHorizontal * 2, 1)
         let ring = closeRing(closeStyle)
         // A bottom bar's control sits above its content's top edge, as in sdk-react-native.
         let closeTop = layout.vertical == .end ? -barCloseInset : barCloseInset
@@ -337,8 +337,7 @@ enum BannerChrome {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.leading, barContentLeading)
-        .padding(.trailing, gutter)
+        .padding(.horizontal, barContentHorizontal)
         .padding(.vertical, barContentVertical)
         // The visible button is placed from the content's top-right corner; its tap target grows
         // outward around it, past the card's edge where the inset is smaller than the growth.
@@ -423,10 +422,9 @@ enum BannerChrome {
 
     // MARK: - Close Control Geometry
 
-    // The control is drawn over the content, so each display type keeps clear the band or gutter
-    // it needs (`closeBand`, `closeGutter`); without it the end of a headline runs under the ✕.
-    // The numbers are sdk-react-native's: the control is placed by its visible button, and its
-    // tap target grows outward around it by `closeRing`.
+    // No display type reserves space for the control; it is drawn over the content. The numbers
+    // are sdk-react-native's: the control is placed by its visible button, and its tap target
+    // grows outward around it by `closeRing`.
 
     /// How far a popup's or a flyout's visible close button sits in from the card's corner.
     static let closeControlInset: CGFloat = 8
@@ -434,24 +432,18 @@ enum BannerChrome {
     /// Apple's minimum touch target, which `closeButton` pads its button out to.
     static let closeControlHitBox: CGFloat = 44
 
+    /// The smallest a popup card may be: the whole tap target at the control's inset. The same
+    /// number for every style — `hitSide` is 44 across the clamped `closeFontSize` range — so a
+    /// card that hugs a shorter design, and the content centred with it, cannot move with the
+    /// control's styling.
+    static let closeMinimumCardHeight: CGFloat = closeControlInset + closeControlHitBox
+
     /// How far a bar's visible close button sits in from its content's top-right corner.
     static let barCloseInset: CGFloat = 4
 
-    /// A bar's padding around its design: on the leading side, and above and below.
-    static let barContentLeading: CGFloat = 16
+    /// A bar's padding around its design: on each side, and above and below.
+    static let barContentHorizontal: CGFloat = 16
     static let barContentVertical: CGFloat = 12
-
-    /// The band a popup or a flyout keeps clear at the top of its content for the close control:
-    /// the control's inset, its visible button and 8 of clearance. 48 at the default size.
-    nonisolated static func closeBand(_ style: BannerCloseButtonStyle) -> CGFloat {
-        closeControlInset + style.side + 8
-    }
-
-    /// The gutter a bar keeps clear on its trailing side for the close control: the control's
-    /// inset, its visible button and 8 of clearance. 44 at the default size.
-    nonisolated static func closeGutter(_ style: BannerCloseButtonStyle) -> CGFloat {
-        barCloseInset + style.side + 8
-    }
 
     /// How far the tap target reaches past the visible button on each side. The control is placed
     /// by its visible button, so it is pulled out by this much.

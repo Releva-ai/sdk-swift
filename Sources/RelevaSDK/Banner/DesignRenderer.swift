@@ -47,7 +47,10 @@ public struct DesignRenderer {
                 }
             }
         )
-        .background(backgroundColor)
+        // A colour background reaches into the safe area by default wherever this view touches
+        // its edge — harmless while a reserved band kept the body away from a popup's or flyout's
+        // top, but the first row now draws flush against it.
+        .background(backgroundColor, ignoresSafeAreaEdges: [])
     }
 
     // MARK: - Row
@@ -94,7 +97,9 @@ public struct DesignRenderer {
                 }
             }
         )
-        .background(effectiveBg ?? .clear)
+        // Same reach-into-the-safe-area default as the body's own background: a row flush
+        // against a popup's or flyout's top edge now sits right at it, with the band gone.
+        .background(effectiveBg ?? .clear, ignoresSafeAreaEdges: [])
     }
 
     // MARK: - Column
