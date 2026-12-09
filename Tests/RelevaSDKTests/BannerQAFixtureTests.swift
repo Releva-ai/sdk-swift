@@ -640,6 +640,55 @@ final class BannerQAFixtureTests: XCTestCase {
         }
     }
 
+    /// The two properties a card that hugs a design SHORTER than the close control has to keep,
+    /// both of which the other mobile SDKs lost when the reserved band went away: the whole
+    /// 44 pt tap target stays inside the card, and neither the card nor the copy moves with
+    /// `closeFontSize`. Every size in the clamped 8...26 range makes the same 44 pt target, so
+    /// the floor is a constant and these four rows must lay out identically.
+    @MainActor
+    func testAShortCardHoldsTheWholeTapTargetWhateverTheCloseFontSize() throws {
+        // A popup hugs the CLS rows' own one-line paragraph, well short of the floor, so the
+        // floor is its height; an unsized flyout is full-bleed whatever its design.
+        let cases: [(type: String, position: String?, cardHeight: CGFloat)] = [
+            ("popup", nil, BannerChrome.closeMinimumCardHeight),
+            ("flyout", "right", Self.windowSize.height)
+        ]
+        let label = "CLS short"
+        let fontSizes: [String?] = [nil, "8", "24", "26"]
+        for spec in cases {
+            var baseline: (card: CGRect, copy: CGRect)?
+            for fontSize in fontSizes {
+                let name = "\(spec.type)-short-\(fontSize ?? "absent")"
+                // Not `Self.banner`, which fills `closeFontSize` in at its default: the absent
+                // case has to carry no close keys at all.
+                let banner = BannerResponse(
+                    token: name,
+                    displayType: spec.type,
+                    displayPosition: spec.position,
+                    cssStyles: fontSize.map { ["closeFontSize": .string($0)] } ?? [:],
+                    design: Self.design(label)
+                )
+                try draw(name, [banner], copy: label) { row in
+                    let card = try XCTUnwrap(row.card, name)
+                    let close = try XCTUnwrap(row.close, "\(name) close")
+                    let copy = try XCTUnwrap(row.copy, "\(name) copy")
+                    XCTAssertEqual(card.height, spec.cardHeight, accuracy: 0.6, "\(name): card \(card)")
+                    XCTAssertEqual(close.height, BannerChrome.closeControlHitBox, accuracy: 0.6, "\(name): the whole tap target")
+                    XCTAssertTrue(
+                        card.insetBy(dx: -0.6, dy: -0.6).contains(close),
+                        "\(name): the tap target is inside the card: card \(card), close \(close)"
+                    )
+                    if let baseline = baseline {
+                        assertFrame(card, baseline.card, "\(name) card")
+                        assertFrame(copy, baseline.copy, "\(name) copy")
+                    } else {
+                        baseline = (card, copy)
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Close control activation (section R)
 
     /// Activating the control dismisses the banner and reports only the close. The design carries

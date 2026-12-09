@@ -22,4 +22,14 @@ final class BannerChromeCloseControlTests: XCTestCase {
     func testTheHitBoxIsApplesMinimumTouchTarget() {
         XCTAssertGreaterThanOrEqual(BannerChrome.closeControlHitBox, 44)
     }
+
+    /// What the card's minimum height rests on: the tap target is 44 pt at every size the
+    /// clamped range yields, so the largest one plus the control's inset is a constant and a
+    /// card floored by it cannot move with the control's styling.
+    func testTheTapTargetIsTheSameSizeAtEveryClampedFontSize() {
+        for fontSize in ["0", "8", "14", "24", "26", "99"] {
+            XCTAssertEqual(style(fontSize: fontSize).hitSide, BannerChrome.closeControlHitBox, "closeFontSize \(fontSize)")
+        }
+        XCTAssertEqual(BannerChrome.closeMinimumCardHeight, BannerChrome.closeControlInset + 44)
+    }
 }

@@ -21,7 +21,8 @@ enum BannerChrome {
     /// available width minus 16 pt each side (default 600), `borderRadius` (default 10),
     /// `popupBackgroundColor` (default white), centred inside the safe area. The rest of the
     /// screen is dimmed black at 50%, as sdk-react-native's Modal overlay is.
-    /// Height follows the content and scrolls inside the card when taller than the safe area,
+    /// Height follows the content — never below `closeMinimumCardHeight`, so the close control's
+    /// tap target always fits — and scrolls inside the card when taller than the safe area,
     /// unless `cardHeight` fixes it, in which case `contentVerticalAlign` places the design in
     /// the card. The close button sits 8 in from the top-right corner, its 44 pt tap target
     /// centred on it.
@@ -63,29 +64,32 @@ enum BannerChrome {
                 // An authored height still stays inside the safe area, as the measured one does.
                 let cardHeight = style.cardHeight(availableHeight: geometry.size.height, maxHeight: maxHeight)
 
-                ZStack(alignment: .topTrailing) {
-                    // No space is reserved for the close control: it floats over the content, as
-                    // it does on web and in Airship, so a full-bleed design reaches the card's
-                    // top edge instead of showing a strip of card colour above it.
-                    popupContent(
-                        banner,
-                        viewModel: viewModel,
-                        width: cardWidth,
-                        maxHeight: cardHeight ?? maxHeight,
-                        dismissForLink: { viewModel.dismissPopup(banner, track: false) },
-                        onLinkTap: onLinkTap
-                    )
-                    .frame(
-                        height: cardHeight,
-                        alignment: Alignment(horizontal: .center, vertical: style.contentVerticalAlign.alignment)
-                    )
-
+                // No space is reserved for the close control: it floats over the content, as
+                // it does on web and in Airship, so a full-bleed design reaches the card's
+                // top edge instead of showing a strip of card colour above it.
+                popupContent(
+                    banner,
+                    viewModel: viewModel,
+                    width: cardWidth,
+                    maxHeight: cardHeight ?? maxHeight,
+                    dismissForLink: { viewModel.dismissPopup(banner, track: false) },
+                    onLinkTap: onLinkTap
+                )
+                .frame(
+                    height: cardHeight,
+                    alignment: Alignment(horizontal: .center, vertical: style.contentVerticalAlign.alignment)
+                )
+                .frame(width: cardWidth)
+                // A constant floor, and the control as an overlay rather than a layer stacked
+                // beside the content, so the whole tap target stays inside a card shorter than
+                // it without `closeFontSize` resizing that card or moving its content.
+                .frame(minHeight: closeMinimumCardHeight, alignment: .top)
+                .overlay(alignment: .topTrailing) {
                     closeButton(for: banner) {
                         viewModel.dismissPopup(banner)
                     }
                     .padding(closeControlInset - ring)
                 }
-                .frame(width: cardWidth)
                 // A colour background reaches into the safe area wherever the card touches its
                 // edge; that is clipped away below but still widens the accessibility frame.
                 .background(cardBackground, ignoresSafeAreaEdges: [])
@@ -427,6 +431,12 @@ enum BannerChrome {
 
     /// Apple's minimum touch target, which `closeButton` pads its button out to.
     static let closeControlHitBox: CGFloat = 44
+
+    /// The smallest a popup card may be: the whole tap target at the control's inset. The same
+    /// number for every style — `hitSide` is 44 across the clamped `closeFontSize` range — so a
+    /// card that hugs a shorter design, and the content centred with it, cannot move with the
+    /// control's styling.
+    static let closeMinimumCardHeight: CGFloat = closeControlInset + closeControlHitBox
 
     /// How far a bar's visible close button sits in from its content's top-right corner.
     static let barCloseInset: CGFloat = 4
