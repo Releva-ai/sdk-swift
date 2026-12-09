@@ -30,6 +30,13 @@ final class BannerChromeCloseControlTests: XCTestCase {
         for fontSize in ["0", "8", "14", "24", "26", "99"] {
             XCTAssertEqual(style(fontSize: fontSize).hitSide, BannerChrome.closeControlHitBox, "closeFontSize \(fontSize)")
         }
-        XCTAssertEqual(BannerChrome.closeMinimumCardHeight, BannerChrome.closeControlInset + 44)
+        var deepest: CGFloat = 0
+        for fontSize in ["0", "8", "14", "24", "26", "99"] {
+            let size = style(fontSize: fontSize)
+            let reach = BannerChrome.closeControlInset - BannerChrome.closeRing(size) + size.hitSide
+            XCTAssertLessThanOrEqual(reach, BannerChrome.closeMinimumCardHeight, "closeFontSize \(fontSize)")
+            deepest = max(deepest, reach)
+        }
+        XCTAssertEqual(deepest, BannerChrome.closeMinimumCardHeight)
     }
 }

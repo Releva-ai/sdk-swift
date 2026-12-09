@@ -649,9 +649,14 @@ final class BannerQAFixtureTests: XCTestCase {
     func testAShortCardHoldsTheWholeTapTargetWhateverTheCloseFontSize() throws {
         // A popup hugs the CLS rows' own one-line paragraph, well short of the floor, so the
         // floor is its height; an unsized flyout is full-bleed whatever its design.
-        let cases: [(type: String, position: String?, cardHeight: CGFloat)] = [
-            ("popup", nil, BannerChrome.closeMinimumCardHeight),
-            ("flyout", "right", Self.windowSize.height)
+        struct Spec {
+            let type: String
+            let position: String?
+            let cardHeight: CGFloat
+        }
+        let cases = [
+            Spec(type: "popup", position: nil, cardHeight: BannerChrome.closeMinimumCardHeight),
+            Spec(type: "flyout", position: "right", cardHeight: Self.windowSize.height)
         ]
         let label = "CLS short"
         let fontSizes: [String?] = [nil, "8", "24", "26"]

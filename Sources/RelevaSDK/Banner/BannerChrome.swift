@@ -21,10 +21,10 @@ enum BannerChrome {
     /// available width minus 16 pt each side (default 600), `borderRadius` (default 10),
     /// `popupBackgroundColor` (default white), centred inside the safe area. The rest of the
     /// screen is dimmed black at 50%, as sdk-react-native's Modal overlay is.
-    /// Height follows the content — never below `closeMinimumCardHeight`, so the close control's
-    /// tap target always fits — and scrolls inside the card when taller than the safe area,
+    /// Height follows the content and scrolls inside the card when taller than the safe area,
     /// unless `cardHeight` fixes it, in which case `contentVerticalAlign` places the design in
-    /// the card. The close button sits 8 in from the top-right corner, its 44 pt tap target
+    /// the card. Either way a card is never shorter than `closeMinimumCardHeight`, so the close
+    /// control's tap target always fits. The close button sits 8 in from the top-right corner, its 44 pt tap target
     /// centred on it.
     @ViewBuilder
     static func popup(

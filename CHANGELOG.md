@@ -16,8 +16,8 @@ All notable changes to this project will be documented in this file.
   own symmetric 16). Insets that exist for other reasons stay — a flyout's status-bar inset, a
   bar's system-UI padding — and the control itself is unchanged: same position, size, styling
   keys, ≥44 pt tap target and z-order above the content, so a tap on it still closes the banner
-  and never reaches the design underneath. A popup card that hugs a design shorter than the
-  control is at least 52 pt tall — the 44 pt tap target at its 8 pt inset — so losing the band
+  and never reaches the design underneath. A popup card is at least 52 pt tall, including one
+  that hugs a design shorter than the control or has a shorter `cardHeight` — the 44 pt tap target at its 8 pt inset — so losing the band
   cannot cut that target down on a short card, and the slack falls below the design, which still
   starts at the card's top edge. That floor is the same number whatever `closeFontSize` says
   (every size in its clamped 8–26 range makes the same 44 pt target), so the control's styling
