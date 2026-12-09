@@ -16,13 +16,18 @@ All notable changes to this project will be documented in this file.
   own symmetric 16). Insets that exist for other reasons stay — a flyout's status-bar inset, a
   bar's system-UI padding — and the control itself is unchanged: same position, size, styling
   keys, ≥44 pt tap target and z-order above the content, so a tap on it still closes the banner
-  and never reaches the design underneath. The pullback that keeps a bar's control on screen when
-  an offset carries a full-width card past the window still moves the CONTROL; it no longer pads
-  the content. There is no new `cssStyles` key: this is how magellan-sdk-js has always drawn it
-  and how Airship draws its dismiss button, and sdk-react-native, sdk-kotlin and sdk-flutter are
-  changing to match. An author who wants copy kept clear of the ✕ adds top or end padding to the
-  design's first row, which is painted in the design's own colour rather than the card's. Static
-  (inline) banners have no close control and are unaffected.
+  and never reaches the design underneath. A popup card is at least 52 pt tall, including one
+  that hugs a design shorter than the control or has a shorter `cardHeight` — the 44 pt tap target at its 8 pt inset — so losing the band
+  cannot cut that target down on a short card, and the slack falls below the design, which still
+  starts at the card's top edge. That floor is the same number whatever `closeFontSize` says
+  (every size in its clamped 8–26 range makes the same 44 pt target), so the control's styling
+  never resizes a card or moves the design in it. The pullback that keeps a bar's control on
+  screen when an offset carries a full-width card past the window still moves the CONTROL; it no
+  longer pads the content. There is no new `cssStyles` key: this is how magellan-sdk-js has
+  always drawn it and how Airship draws its dismiss button, and sdk-react-native, sdk-kotlin and
+  sdk-flutter are changing to match. An author who wants copy kept clear of the ✕ adds top or
+  end padding to the design's first row, which is painted in the design's own colour rather than
+  the card's. Static (inline) banners have no close control and are unaffected.
 
 ## [5.3.1] - 2026-12-07
 
