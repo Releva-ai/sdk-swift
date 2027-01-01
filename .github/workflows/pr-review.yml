@@ -25,13 +25,17 @@ jobs:
     # secret - only id-token: write - and Dependabot pushes its branches to this
     # repository, so it passes the gate on the ordinary pull_request path.
     #
-    # Except Dependabot's action bumps (branches dependabot/github_actions/...). A pull_request
-    # run uses the PR's own copy of this file, so reviewing one would run the newly released
-    # actions - this job's checkout and claude-code-action included - with id-token: write and
-    # pull-requests: write before anyone has looked at them. A person reviews those instead.
+    # Except pull requests opened by Dependabot. A pull_request run uses
+    # the PR's own copy of this file, so reviewing a Dependabot action bump would run the newly
+    # released actions - this job's checkout and claude-code-action included - with
+    # id-token: write and pull-requests: write before anyone has looked at them. A person
+    # reviews those instead. The test is who opened the PR, not the branch name Dependabot
+    # builds from its config, so a changed name cannot let a bump through.
+    # github-actions is the only ecosystem Dependabot updates here; if another is added,
+    # let its branch prefix through on purpose (npm: dependabot/npm_and_yarn/).
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      !startsWith(github.head_ref, 'dependabot/github_actions/')
+      github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       checks: read
