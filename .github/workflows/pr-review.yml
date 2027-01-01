@@ -24,7 +24,14 @@ jobs:
     # reach secrets, which a Dependabot-triggered run cannot see. Federation needs no
     # secret - only id-token: write - and Dependabot pushes its branches to this
     # repository, so it passes the gate on the ordinary pull_request path.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    #
+    # Except Dependabot's action bumps (branches dependabot/github_actions/...). A pull_request
+    # run uses the PR's own copy of this file, so reviewing one would run the newly released
+    # actions - this job's checkout and claude-code-action included - with id-token: write and
+    # pull-requests: write before anyone has looked at them. A person reviews those instead.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'dependabot/github_actions/')
     permissions:
       contents: read
       checks: read
