@@ -24,7 +24,18 @@ jobs:
     # reach secrets, which a Dependabot-triggered run cannot see. Federation needs no
     # secret - only id-token: write - and Dependabot pushes its branches to this
     # repository, so it passes the gate on the ordinary pull_request path.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    #
+    # Except pull requests opened by Dependabot. A pull_request run uses
+    # the PR's own copy of this file, so reviewing a Dependabot action bump would run the newly
+    # released actions - this job's checkout and claude-code-action included - with
+    # id-token: write and pull-requests: write before anyone has looked at them. A person
+    # reviews those instead. The test is who opened the PR, not the branch name Dependabot
+    # builds from its config, so a changed name cannot let a bump through.
+    # github-actions is the only ecosystem Dependabot updates here; if another is added,
+    # let its branch prefix through on purpose (npm: dependabot/npm_and_yarn/).
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       checks: read
@@ -77,7 +88,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.gate.outputs.reviewed != 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Check out the PR head commit itself rather than the merge commit
           ref: ${{ github.event.pull_request.head.sha }}
@@ -90,7 +101,7 @@ jobs:
         # v1.0.250 bundles Claude Code 2.1.300, the first stream of releases that knows Opus 5.5 and its
         # per-model effort levels (support landed in 2.1.280; the previous pin shipped 2.1.220).
         # Bumping the action version should be a deliberate commit.
-        uses: anthropics/claude-code-action@v1.0.250
+        uses: anthropics/claude-code-action@a26b07d8c778b0c43f64618e5fd29fd0f8af72e8 # v1.0.250
         with:
           # Workload identity federation: the action exchanges this run's GitHub OIDC
           # token (hence id-token: write above) for a short-lived Claude token, so no
