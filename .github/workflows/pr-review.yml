@@ -150,15 +150,48 @@ jobs:
             behaviour - which is a defect in its own right even where the Swift side is
             defensible alone. A parity question you cannot substantiate here is a NIT.
 
-            NIT (optional, no change required) - everything else: naming, style, comment
-            wording, formatting, test-name preferences, and suggestions that are matters of
-            taste. Say "NIT (optional, no change required)" verbatim so a future filter in
-            apply-fixes.yml can classify it.
+            NIT (optional, no change required) - everything else that is not a security
+            finding (below): naming, style, comment wording, formatting, test-name
+            preferences, and suggestions that are matters of taste. Say "NIT (optional, no
+            change required)" verbatim so a future filter in apply-fixes.yml can classify it.
+
+            Security findings are never NITs. A finding is a security finding when the code
+            it concerns decides who or what may act or see something, or carries untrusted
+            input across a trust boundary: authentication and authorization checks; tenant
+            scoping (an account or domain id in a query, a cache key, a lookup or a URL);
+            secrets, tokens, API keys and request signing; IAM roles, service accounts and
+            permissions; untrusted input that reaches SQL, a shell, HTML, a redirect, a URL
+            the server then fetches, or an LLM prompt; personal data leaving where it is
+            kept. Label it BLOCKING when you can name either mechanism:
+            - Fails open: an input, a caller, or a plausible mistake (a typo, a renamed key
+              or queue, a missing argument, a caught error, an absent config value) leaves
+              access wider than intended - it falls back to the broader identity, the
+              permissive default or the unchecked path, and nothing (a plan error, a thrown
+              error, a test) reports it. A fallback such as lookup(map, key, null) that
+              lands on the old, broader service account is this case: a typo in a key the
+              PR means to move silently leaves it unmoved. A default that only keeps what
+              the code did before this PR, for the callers the PR deliberately leaves
+              alone, is not by itself fail-open.
+            - Widens: the change lets more callers, inputs or hosts reach an exposure, or
+              gives an existing exposure more power (for example, signs or authenticates
+              what it fetches), even when the exposure itself predates this PR.
+            A security finding whose concrete mechanism is neither of these - for example a
+            new injection path, a query missing its tenant scope, a secret written to a log -
+            is BLOCKING when it is exploitable as the code stands and MAJOR otherwise.
+            None of the following makes a security finding a NIT: it is correct today, every current
+            key or caller happens to match, no caller passes untrusted input yet, the
+            exposure predates the PR, the author mentions it in the description, or you
+            could not build an exploit. Each is a reason to describe the risk precisely,
+            not to downgrade it. Say what the fix is that fails closed - a check or
+            precondition that errors, a required argument, a denial by default.
+            If you cannot name a concrete mechanism (one of the two above or any other), it
+            is not a finding at all: do not raise one on the topic alone.
 
             Calibration rules:
             - Do not invent BLOCKING or MAJOR findings to seem thorough. If the diff is
               correct and safe, say so plainly and report only nits, or nothing at all. A
-              review with no findings is a valid and useful outcome.
+              review with no findings is a valid and useful outcome. This never licenses
+              downgrading a security finding as defined above.
             - Do not request README or documentation updates unless this PR adds a
               user-facing feature or changes a public API or configuration contract.
             - Do not request additional test scenarios unless you can name a specific branch
