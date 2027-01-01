@@ -77,7 +77,7 @@ jobs:
 
       - name: Checkout repository
         if: steps.gate.outputs.reviewed != 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Check out the PR head commit itself rather than the merge commit
           ref: ${{ github.event.pull_request.head.sha }}
@@ -90,7 +90,7 @@ jobs:
         # v1.0.250 bundles Claude Code 2.1.300, the first stream of releases that knows Opus 5.5 and its
         # per-model effort levels (support landed in 2.1.280; the previous pin shipped 2.1.220).
         # Bumping the action version should be a deliberate commit.
-        uses: anthropics/claude-code-action@v1.0.250
+        uses: anthropics/claude-code-action@a26b07d8c778b0c43f64618e5fd29fd0f8af72e8 # v1.0.250
         with:
           # Workload identity federation: the action exchanges this run's GitHub OIDC
           # token (hence id-token: write above) for a short-lived Claude token, so no
