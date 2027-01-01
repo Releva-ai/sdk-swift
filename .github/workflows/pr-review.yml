@@ -25,17 +25,26 @@ jobs:
     # secret - only id-token: write - and Dependabot pushes its branches to this
     # repository, so it passes the gate on the ordinary pull_request path.
     #
-    # Except pull requests opened by Dependabot. A pull_request run uses
-    # the PR's own copy of this file, so reviewing a Dependabot action bump would run the newly
-    # released actions - this job's checkout and claude-code-action included - with
-    # id-token: write and pull-requests: write before anyone has looked at them. A person
-    # reviews those instead. The test is who opened the PR, not the branch name Dependabot
-    # builds from its config, so a changed name cannot let a bump through.
-    # github-actions is the only ecosystem Dependabot updates here; if another is added,
-    # let its branch prefix through on purpose (npm: dependabot/npm_and_yarn/).
+    # Except pull requests opened by Dependabot, other than those that update a package
+    # manifest. A pull_request run uses the PR's own copy of this file, so reviewing a
+    # Dependabot action bump would run the newly released actions - this job's checkout and
+    # claude-code-action included - with id-token: write and pull-requests: write before
+    # anyone has looked at them. A person reviews those instead. The test is who opened the
+    # PR; only the branch prefixes below, ecosystems that never touch .github/workflows, are
+    # let through (version and security updates alike, whatever dependabot.yml lists), so a
+    # Dependabot branch named any other way - an action bump, an ecosystem not listed here,
+    # a changed separator - is skipped rather than reviewed.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
+      (github.event.pull_request.user.login != 'dependabot[bot]' ||
+      startsWith(github.head_ref, 'dependabot/npm_and_yarn/') ||
+      startsWith(github.head_ref, 'dependabot/pip/') ||
+      startsWith(github.head_ref, 'dependabot/composer/') ||
+      startsWith(github.head_ref, 'dependabot/gradle/') ||
+      startsWith(github.head_ref, 'dependabot/maven/') ||
+      startsWith(github.head_ref, 'dependabot/swift/') ||
+      startsWith(github.head_ref, 'dependabot/pub/') ||
+      startsWith(github.head_ref, 'dependabot/docker/'))
     permissions:
       contents: read
       checks: read
@@ -96,11 +105,11 @@ jobs:
 
       - name: PR Review with Progress Tracking
         if: steps.gate.outputs.reviewed != 'true'
-        # Pinned because @v1 floats and the bundled CLI - including its default model - floats with it.
-        # The CLI version is pinned here; the model is pinned explicitly via --model on the claude_args below.
-        # v1.0.250 bundles Claude Code 2.1.300, the first stream of releases that knows Opus 5.5 and its
-        # per-model effort levels (support landed in 2.1.280; the previous pin shipped 2.1.220).
-        # Bumping the action version should be a deliberate commit.
+        # Pinned to a commit because @v1 floats, and the bundled CLI - including its
+        # default model - floats with it; the trailing comment names the release. The
+        # model is pinned explicitly via --model on the claude_args below, so a new
+        # release must bundle a Claude Code that knows it. Dependabot proposes bumps
+        # and this job skips those PRs, so merging one is the deliberate step.
         uses: anthropics/claude-code-action@a26b07d8c778b0c43f64618e5fd29fd0f8af72e8 # v1.0.250
         with:
           # Workload identity federation: the action exchanges this run's GitHub OIDC
